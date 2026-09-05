@@ -1,0 +1,10 @@
+[
+  { "name": "Alexander Wright", "email": "admin@restaurant.com", "password": "password123", "role": "Super Admin", "phone": "+1 555-0101" },
+  { "name": "Elena Rostova", "email": "manager@restaurant.com", "password": "password123", "role": "Restaurant Manager", "phone": "+1 555-0102" },
+  { "name": "Marcus Chen", "email": "cashier@restaurant.com", "password": "password123", "role": "Cashier", "phone": "+1 555-0103" },
+  { "name": "Sophia Miller", "email": "waiter@restaurant.com", "password": "password123", "role": "Waiter", "phone": "+1 555-0104" },
+  { "name": "Chef Antonio Rossi", "email": "chef@restaurant.com", "password": "password123", "role": "Chef", "phone": "+1 555-0105" },
+  { "name": "David Kumar", "email": "inventory@restaurant.com", "password": "password123", "role": "Inventory Manager", "phone": "+1 555-0106" },
+  { "name": "Rachel Green", "email": "accountant@restaurant.com", "password": "password123", "role": "Accountant", "phone": "+1 555-0107" },
+  { "name": "Hannah Abbott", "email": "hr@restaurant.com", "password": "password123", "role": "HR/Staff Manager", "phone": "+1 555-0108" }
+]

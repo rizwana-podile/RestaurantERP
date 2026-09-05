@@ -1,0 +1,18 @@
+[
+  { "name": "Basmati Rice Premium", "sku": "ING-RICE-01", "category": "Grains & Flour", "unit": "kg", "currentStock": 45, "minStockLevel": 15, "maxStockLevel": 100, "unitCost": 2.2, "supplier": "Metro Wholesale Provisions" },
+  { "name": "Boneless Chicken Breast", "sku": "ING-CHIK-01", "category": "Meat & Poultry", "unit": "kg", "currentStock": 28, "minStockLevel": 10, "maxStockLevel": 60, "unitCost": 6.5, "supplier": "Prime Cut Meats & Poultry" },
+  { "name": "Fresh Paneer (Cottage Cheese)", "sku": "ING-PAN-01", "category": "Dairy", "unit": "kg", "currentStock": 14, "minStockLevel": 5, "maxStockLevel": 30, "unitCost": 5.0, "supplier": "Golden Valley Dairy" },
+  { "name": "Pure Desi Ghee / Butter", "sku": "ING-BUTT-01", "category": "Dairy", "unit": "kg", "currentStock": 18, "minStockLevel": 6, "maxStockLevel": 40, "unitCost": 8.0, "supplier": "Golden Valley Dairy" },
+  { "name": "Cooking Vegetable Oil", "sku": "ING-OIL-01", "category": "Oils & Sauces", "unit": "l", "currentStock": 35, "minStockLevel": 15, "maxStockLevel": 80, "unitCost": 2.8, "supplier": "Metro Wholesale Provisions" },
+  { "name": "Fresh Onions", "sku": "ING-ONN-01", "category": "Vegetables", "unit": "kg", "currentStock": 40, "minStockLevel": 15, "maxStockLevel": 100, "unitCost": 0.9, "supplier": "Organic Fields Produce" },
+  { "name": "Fresh Tomatoes", "sku": "ING-TOM-01", "category": "Vegetables", "unit": "kg", "currentStock": 32, "minStockLevel": 12, "maxStockLevel": 80, "unitCost": 1.4, "supplier": "Organic Fields Produce" },
+  { "name": "Garlic & Ginger Paste", "sku": "ING-GAR-01", "category": "Vegetables", "unit": "kg", "currentStock": 8, "minStockLevel": 3, "maxStockLevel": 25, "unitCost": 3.5, "supplier": "Organic Fields Produce" },
+  { "name": "Royal Garam Masala Blend", "sku": "ING-SPIC-01", "category": "Spices & Seasoning", "unit": "kg", "currentStock": 4.5, "minStockLevel": 2, "maxStockLevel": 15, "unitCost": 16.0, "supplier": "Royal Spice Importers" },
+  { "name": "Heavy Whipping Cream", "sku": "ING-CREM-01", "category": "Dairy", "unit": "l", "currentStock": 12, "minStockLevel": 4, "maxStockLevel": 25, "unitCost": 4.2, "supplier": "Golden Valley Dairy" },
+  { "name": "All-Purpose Wheat Flour (Maida/Atta)", "sku": "ING-FLOR-01", "category": "Grains & Flour", "unit": "kg", "currentStock": 50, "minStockLevel": 20, "maxStockLevel": 120, "unitCost": 1.1, "supplier": "Metro Wholesale Provisions" },
+  { "name": "Whole Milk", "sku": "ING-MILK-01", "category": "Dairy", "unit": "l", "currentStock": 22, "minStockLevel": 8, "maxStockLevel": 50, "unitCost": 1.3, "supplier": "Golden Valley Dairy" },
+  { "name": "Mango Pulp Puree", "sku": "ING-MANG-01", "category": "Beverages & Syrups", "unit": "l", "currentStock": 3.5, "minStockLevel": 5, "maxStockLevel": 20, "unitCost": 4.5, "supplier": "Metro Wholesale Provisions" },
+  { "name": "Yogurt (Curd)", "sku": "ING-YOG-01", "category": "Dairy", "unit": "kg", "currentStock": 16, "minStockLevel": 6, "maxStockLevel": 35, "unitCost": 2.1, "supplier": "Golden Valley Dairy" },
+  { "name": "Sugar Granulated", "sku": "ING-SUG-01", "category": "Grains & Flour", "unit": "kg", "currentStock": 30, "minStockLevel": 10, "maxStockLevel": 70, "unitCost": 1.2, "supplier": "Metro Wholesale Provisions" },
+  { "name": "Tea Leaves Darjeeling", "sku": "ING-TEA-01", "category": "Beverages & Syrups", "unit": "kg", "currentStock": 2.8, "minStockLevel": 4, "maxStockLevel": 15, "unitCost": 14.0, "supplier": "Royal Spice Importers" }
+]

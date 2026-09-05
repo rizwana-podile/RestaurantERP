@@ -1,0 +1,6 @@
+[
+  { "name": "Dr. James Anderson", "phone": "+1 415-555-1001", "email": "j.anderson@health.org", "address": "220 Market St, SF", "totalVisits": 14, "totalSpend": 840.50 },
+  { "name": "Priya Sharma", "phone": "+1 415-555-1002", "email": "priya.sharma@techcorp.io", "address": "550 Howard St, SF", "totalVisits": 8, "totalSpend": 420.00 },
+  { "name": "Michael O'Connor", "phone": "+1 415-555-1003", "email": "m.oconnor@baylaw.com", "address": "180 Montgomery St, SF", "totalVisits": 5, "totalSpend": 295.75 },
+  { "name": "Aisha Al-Mansoor", "phone": "+1 415-555-1004", "email": "aisha.m@investments.com", "address": "888 Brannan St, SF", "totalVisits": 19, "totalSpend": 1350.00 }
+]

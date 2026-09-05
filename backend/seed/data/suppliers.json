@@ -1,0 +1,7 @@
+[
+  { "name": "Metro Wholesale Provisions", "contactPerson": "Robert Miller", "phone": "+1 415-300-1111", "email": "orders@metrowholesale.com", "address": "450 Industrial Pkwy, SF", "categoriesSupplied": ["Grains & Flour", "Oils & Sauces", "Packaging"], "outstandingBalance": 450 },
+  { "name": "Golden Valley Dairy", "contactPerson": "Sarah Jenkins", "phone": "+1 415-300-2222", "email": "sales@goldenvalleydairy.com", "address": "88 Pasture Rd, Petaluma", "categoriesSupplied": ["Dairy"], "outstandingBalance": 180 },
+  { "name": "Prime Cut Meats & Poultry", "contactPerson": "Thomas Briggs", "phone": "+1 415-300-3333", "email": "thomas@primecutsf.com", "address": "12 Harbor Way, SF", "categoriesSupplied": ["Meat & Poultry"], "outstandingBalance": 620 },
+  { "name": "Organic Fields Produce", "contactPerson": "Maria Rodriguez", "phone": "+1 415-300-4444", "email": "maria@organicfields.com", "address": "700 Farm Lane, Salinas", "categoriesSupplied": ["Vegetables"], "outstandingBalance": 0 },
+  { "name": "Royal Spice Importers", "contactPerson": "Kareem Patel", "phone": "+1 415-300-5555", "email": "kareem@royalspices.com", "address": "22 Bazaar St, Oakland", "categoriesSupplied": ["Spices & Seasoning"], "outstandingBalance": 95 }
+]

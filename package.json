@@ -1,0 +1,12 @@
+{
+  "name": "restaurant-erp",
+  "version": "1.0.0",
+  "description": "Production-Grade Restaurant ERP Full-Stack Enterprise System",
+  "scripts": {
+    "start:backend": "cd backend && npm start",
+    "start:frontend": "cd frontend && npm run dev",
+    "seed": "cd backend && npm run seed",
+    "test:workflows": "cd backend && npm run test:workflows",
+    "build": "cd frontend && npm run build"
+  }
+}

@@ -1,0 +1,150 @@
+{
+  "categories": [
+    { "name": "Starters & Appetizers", "icon": "🍢", "description": "Crisp, spicy appetizers fresh from the tandoor", "displayOrder": 1 },
+    { "name": "Main Course Specialties", "icon": "🍲", "description": "Signature curries slow-cooked to perfection", "displayOrder": 2 },
+    { "name": "Royal Biryani & Rice", "icon": "🍚", "description": "Fragrant basmati rice layered with delicate spices", "displayOrder": 3 },
+    { "name": "Artisan Breads & Naan", "icon": "🫓", "description": "Fresh clay-oven baked rotis and stuffed naans", "displayOrder": 4 },
+    { "name": "Refreshing Beverages", "icon": "🍹", "description": "Cool lassis, fresh mocktails, and traditional teas", "displayOrder": 5 },
+    { "name": "Decadent Desserts", "icon": "🍨", "description": "Warm traditional sweets and chilled delights", "displayOrder": 6 }
+  ],
+  "items": [
+    {
+      "name": "Paneer Tikka Shashlik",
+      "category": "Starters & Appetizers",
+      "description": "Tender cottage cheese cubes marinated in spiced yogurt and grilled with bell peppers.",
+      "price": 13.99,
+      "isVegetarian": true,
+      "preparationTime": 15,
+      "imageUrl": "https://images.unsplash.com/photo-1599488615731-7e5c2823ff28?w=500&auto=format&fit=crop&q=60",
+      "spicyLevel": "Medium"
+    },
+    {
+      "name": "Tandoori Chicken Skewers",
+      "category": "Starters & Appetizers",
+      "description": "Succulent chicken marinated in authentic spices and roasted in our clay oven.",
+      "price": 15.99,
+      "isVegetarian": false,
+      "preparationTime": 18,
+      "imageUrl": "https://images.unsplash.com/photo-1628294895950-9805252327bc?w=500&auto=format&fit=crop&q=60",
+      "spicyLevel": "Hot"
+    },
+    {
+      "name": "Signature Butter Chicken",
+      "category": "Main Course Specialties",
+      "description": "Charcoal grilled chicken tossed in a rich, velvety tomato and butter cream sauce.",
+      "price": 18.99,
+      "isVegetarian": false,
+      "preparationTime": 20,
+      "imageUrl": "https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?w=500&auto=format&fit=crop&q=60",
+      "spicyLevel": "Mild",
+      "recipe": [
+        { "sku": "ING-CHIK-01", "quantity": 0.22, "unit": "kg" },
+        { "sku": "ING-BUTT-01", "quantity": 0.04, "unit": "kg" },
+        { "sku": "ING-TOM-01", "quantity": 0.15, "unit": "kg" },
+        { "sku": "ING-CREM-01", "quantity": 0.05, "unit": "l" }
+      ]
+    },
+    {
+      "name": "Paneer Butter Masala",
+      "category": "Main Course Specialties",
+      "description": "Cottage cheese simmered in a luscious cashew, tomato, and fenugreek butter gravy.",
+      "price": 16.99,
+      "isVegetarian": true,
+      "preparationTime": 18,
+      "imageUrl": "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?w=500&auto=format&fit=crop&q=60",
+      "spicyLevel": "Mild",
+      "recipe": [
+        { "sku": "ING-PAN-01", "quantity": 0.18, "unit": "kg" },
+        { "sku": "ING-BUTT-01", "quantity": 0.03, "unit": "kg" },
+        { "sku": "ING-TOM-01", "quantity": 0.12, "unit": "kg" },
+        { "sku": "ING-CREM-01", "quantity": 0.04, "unit": "l" }
+      ]
+    },
+    {
+      "name": "Dal Makhani Heritage",
+      "category": "Main Course Specialties",
+      "description": "Black lentils slow-cooked overnight with churned butter and fresh cream.",
+      "price": 14.99,
+      "isVegetarian": true,
+      "preparationTime": 12,
+      "imageUrl": "https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=500&auto=format&fit=crop&q=60",
+      "spicyLevel": "Medium"
+    },
+    {
+      "name": "Hyderabadi Chicken Biryani",
+      "category": "Royal Biryani & Rice",
+      "description": "Aromatic dum-cooked basmati rice with marinated spiced chicken, fried onions, and saffron.",
+      "price": 19.99,
+      "isVegetarian": false,
+      "preparationTime": 22,
+      "imageUrl": "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=500&auto=format&fit=crop&q=60",
+      "spicyLevel": "Hot",
+      "recipe": [
+        { "sku": "ING-RICE-01", "quantity": 0.25, "unit": "kg" },
+        { "sku": "ING-CHIK-01", "quantity": 0.20, "unit": "kg" },
+        { "sku": "ING-OIL-01", "quantity": 0.03, "unit": "l" },
+        { "sku": "ING-ONN-01", "quantity": 0.08, "unit": "kg" }
+      ]
+    },
+    {
+      "name": "Garlic Butter Naan",
+      "category": "Artisan Breads & Naan",
+      "description": "Soft tandoori leavened flatbread brushed with garlic butter and fresh cilantro.",
+      "price": 4.49,
+      "isVegetarian": true,
+      "preparationTime": 8,
+      "imageUrl": "https://images.unsplash.com/photo-1601050690597-df0568f70950?w=500&auto=format&fit=crop&q=60",
+      "spicyLevel": "Mild",
+      "recipe": [
+        { "sku": "ING-FLOR-01", "quantity": 0.15, "unit": "kg" },
+        { "sku": "ING-BUTT-01", "quantity": 0.02, "unit": "kg" },
+        { "sku": "ING-GAR-01", "quantity": 0.015, "unit": "kg" }
+      ]
+    },
+    {
+      "name": "Classic Butter Naan",
+      "category": "Artisan Breads & Naan",
+      "description": "Traditional fluffy tandoori naan glazed with melted golden butter.",
+      "price": 3.99,
+      "isVegetarian": true,
+      "preparationTime": 8,
+      "imageUrl": "https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=500&auto=format&fit=crop&q=60",
+      "spicyLevel": "Mild"
+    },
+    {
+      "name": "Mango Lassi Royale",
+      "category": "Refreshing Beverages",
+      "description": "Creamy chilled blend of sweet mango pulp, rich artisanal yogurt, and green cardamom.",
+      "price": 5.99,
+      "isVegetarian": true,
+      "preparationTime": 5,
+      "imageUrl": "https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=500&auto=format&fit=crop&q=60",
+      "spicyLevel": "Mild",
+      "recipe": [
+        { "sku": "ING-YOG-01", "quantity": 0.18, "unit": "kg" },
+        { "sku": "ING-MANG-01", "quantity": 0.08, "unit": "l" },
+        { "sku": "ING-SUG-01", "quantity": 0.02, "unit": "kg" }
+      ]
+    },
+    {
+      "name": "Masala Chai Artisan",
+      "category": "Refreshing Beverages",
+      "description": "Freshly brewed black tea simmered with milk, ginger, cloves, and cinnamon.",
+      "price": 3.99,
+      "isVegetarian": true,
+      "preparationTime": 6,
+      "imageUrl": "https://images.unsplash.com/photo-1576092768241-dec231879fc3?w=500&auto=format&fit=crop&q=60",
+      "spicyLevel": "Mild"
+    },
+    {
+      "name": "Warm Gulab Jamun with Pistachio",
+      "category": "Decadent Desserts",
+      "description": "Golden fried milk dumplings soaked in rose and saffron sugar syrup, topped with sliced pistachios.",
+      "price": 6.99,
+      "isVegetarian": true,
+      "preparationTime": 5,
+      "imageUrl": "https://images.unsplash.com/photo-1601050690597-df0568f70950?w=500&auto=format&fit=crop&q=60",
+      "spicyLevel": "Mild"
+    }
+  ]
+}

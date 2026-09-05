@@ -1,0 +1,10 @@
+[
+  { "employeeId": "EMP-101", "name": "Alexander Wright", "email": "admin@restaurant.com", "phone": "+1 555-0101", "position": "General Director", "department": "Management", "salary": 7500, "status": "Active" },
+  { "employeeId": "EMP-102", "name": "Elena Rostova", "email": "manager@restaurant.com", "phone": "+1 555-0102", "position": "Operations Manager", "department": "Management", "salary": 5500, "status": "Active" },
+  { "employeeId": "EMP-103", "name": "Marcus Chen", "email": "cashier@restaurant.com", "phone": "+1 555-0103", "position": "Head Cashier", "department": "Finance", "salary": 3400, "status": "Active" },
+  { "employeeId": "EMP-104", "name": "Sophia Miller", "email": "waiter@restaurant.com", "phone": "+1 555-0104", "position": "Lead Service Captain", "department": "Service / Front Desk", "salary": 3000, "status": "Active" },
+  { "employeeId": "EMP-105", "name": "Chef Antonio Rossi", "email": "chef@restaurant.com", "phone": "+1 555-0105", "position": "Executive Head Chef", "department": "Kitchen", "salary": 6000, "status": "Active" },
+  { "employeeId": "EMP-106", "name": "David Kumar", "email": "inventory@restaurant.com", "phone": "+1 555-0106", "position": "Stock Controller", "department": "Inventory", "salary": 3800, "status": "Active" },
+  { "employeeId": "EMP-107", "name": "Rachel Green", "email": "accountant@restaurant.com", "phone": "+1 555-0107", "position": "Financial Controller", "department": "Finance", "salary": 4800, "status": "Active" },
+  { "employeeId": "EMP-108", "name": "Hannah Abbott", "email": "hr@restaurant.com", "phone": "+1 555-0108", "position": "HR Specialist", "department": "Management", "salary": 4200, "status": "Active" }
+]

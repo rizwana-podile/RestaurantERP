@@ -1,0 +1,6 @@
+[
+  { "title": "Commercial Restaurant Kitchen Rent", "category": "Rent", "amount": 3200, "paymentMethod": "Bank Transfer", "referenceNumber": "RENT-SEP-2026" },
+  { "title": "Electric & Gas Utility Bill", "category": "Electricity", "amount": 640, "paymentMethod": "Bank Transfer", "referenceNumber": "UTIL-ELEC-441" },
+  { "title": "Commercial Dishwasher Repair & Filter replacement", "category": "Maintenance", "amount": 185, "paymentMethod": "Card", "referenceNumber": "REPAIR-901" },
+  { "title": "Social Media & Local Dining Campaign", "category": "Marketing", "amount": 250, "paymentMethod": "Card", "referenceNumber": "MKT-AD-01" }
+]
