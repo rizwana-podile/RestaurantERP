@@ -11,11 +11,11 @@ const signToken = (id) => {
 exports.login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
-    if (!email || !password) {
-      return res.status(400).json({ success: false, message: 'Please provide email and password.' });
+    if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
+      return res.status(400).json({ success: false, message: 'Please provide valid email and password.' });
     }
 
-    const user = await User.findOne({ email: email.toLowerCase() });
+    const user = await User.findOne({ email: email.toLowerCase().trim() });
     if (!user || !(await user.comparePassword(password))) {
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
@@ -55,19 +55,42 @@ exports.login = async (req, res, next) => {
   }
 };
 
+const ALLOWED_ROLES = [
+  'Super Admin',
+  'Restaurant Manager',
+  'Cashier',
+  'Waiter',
+  'Chef',
+  'Inventory Manager',
+  'Accountant',
+  'HR/Staff Manager'
+];
+const ALLOWED_STATUSES = ['Active', 'Inactive'];
+
 // POST /api/auth/register (Super Admin or initial setup)
 exports.register = async (req, res, next) => {
   try {
     const { name, email, password, role, phone } = req.body;
 
-    const existingUser = await User.findOne({ email: email.toLowerCase() });
+    if (typeof name !== 'string' || !name.trim() || typeof email !== 'string' || !email.trim()) {
+      return res.status(400).json({ success: false, message: 'Please provide valid name and email.' });
+    }
+    if (typeof password !== 'string' || password.length < 6) {
+      return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long.' });
+    }
+    if (role !== undefined && !ALLOWED_ROLES.includes(role)) {
+      return res.status(400).json({ success: false, message: 'Invalid user role.' });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+    const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
       return res.status(409).json({ success: false, message: 'User with this email already exists.' });
     }
 
     const user = await User.create({
-      name,
-      email: email.toLowerCase(),
+      name: name.trim(),
+      email: normalizedEmail,
       password,
       role: role || 'Waiter',
       phone: phone || ''
@@ -139,7 +162,17 @@ exports.updateProfile = async (req, res, next) => {
 exports.changePassword = async (req, res, next) => {
   try {
     const { currentPassword, newPassword } = req.body;
+    if (typeof currentPassword !== 'string' || !currentPassword) {
+      return res.status(400).json({ success: false, message: 'Current password is required.' });
+    }
+    if (typeof newPassword !== 'string' || newPassword.length < 6) {
+      return res.status(400).json({ success: false, message: 'New password must be at least 6 characters long.' });
+    }
+
     const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
 
     if (!(await user.comparePassword(currentPassword))) {
       return res.status(400).json({ success: false, message: 'Current password does not match.' });
@@ -187,7 +220,14 @@ exports.getUsers = async (req, res, next) => {
 exports.updateUserRoleStatus = async (req, res, next) => {
   try {
     const { role, status } = req.body;
-    const user = await User.findById(req.params.id);
+    if (role !== undefined && !ALLOWED_ROLES.includes(role)) {
+      return res.status(400).json({ success: false, message: 'Invalid user role.' });
+    }
+    if (status !== undefined && !ALLOWED_STATUSES.includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid user status.' });
+    }
+
+    const user = await User.findById(req.params.id).select('-password');
     if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
 
     if (role) user.role = role;
@@ -202,7 +242,18 @@ exports.updateUserRoleStatus = async (req, res, next) => {
       details: { updatedRole: role, updatedStatus: status }
     });
 
-    res.status(200).json({ success: true, message: 'User updated successfully.', user });
+    res.status(200).json({
+      success: true,
+      message: 'User updated successfully.',
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        phone: user.phone,
+        status: user.status
+      }
+    });
   } catch (error) {
     next(error);
   }
