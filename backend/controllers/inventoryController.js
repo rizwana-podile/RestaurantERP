@@ -37,17 +37,26 @@ exports.getInventory = async (req, res, next) => {
   }
 };
 
+const ALLOWED_ADJUSTMENT_TYPES = ['STOCK_IN', 'STOCK_OUT', 'WASTAGE_SPOILAGE', 'ADJUSTMENT'];
+
 // POST /api/inventory
 exports.createIngredient = async (req, res, next) => {
   try {
-    const existing = await Ingredient.findOne({ sku: req.body.sku.toUpperCase() });
+    const { name, sku } = req.body;
+    if (typeof name !== 'string' || !name.trim() || typeof sku !== 'string' || !sku.trim()) {
+      return res.status(400).json({ success: false, message: 'Ingredient name and SKU are required.' });
+    }
+
+    const normalizedSku = sku.trim().toUpperCase();
+    const existing = await Ingredient.findOne({ sku: normalizedSku });
     if (existing) {
       return res.status(409).json({ success: false, message: 'Ingredient with this SKU already exists.' });
     }
 
     const ingredient = await Ingredient.create({
       ...req.body,
-      sku: req.body.sku.toUpperCase()
+      name: name.trim(),
+      sku: normalizedSku
     });
 
     if (ingredient.currentStock > 0) {
@@ -93,22 +102,32 @@ exports.updateIngredient = async (req, res, next) => {
 exports.adjustStock = async (req, res, next) => {
   try {
     const { adjustmentType, quantity, notes = '' } = req.body; // adjustmentType: 'STOCK_IN', 'STOCK_OUT', 'WASTAGE_SPOILAGE', 'ADJUSTMENT'
+    if (!ALLOWED_ADJUSTMENT_TYPES.includes(adjustmentType)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid adjustment type. Allowed values: STOCK_IN, STOCK_OUT, WASTAGE_SPOILAGE, ADJUSTMENT.'
+      });
+    }
+
     const adjQty = Number(quantity);
-    if (!adjQty || adjQty === 0) {
-      return res.status(400).json({ success: false, message: 'Please provide a non-zero adjustment quantity.' });
+    if (!Number.isFinite(adjQty) || adjQty <= 0) {
+      return res.status(400).json({ success: false, message: 'Please provide a positive adjustment quantity.' });
     }
 
     const ingredient = await Ingredient.findById(req.params.id);
     if (!ingredient) return res.status(404).json({ success: false, message: 'Ingredient not found.' });
 
     const prevStock = ingredient.currentStock;
-    let newStock = prevStock;
-
-    if (adjustmentType === 'STOCK_IN') {
-      newStock = prevStock + Math.abs(adjQty);
-    } else {
-      newStock = Math.max(0, prevStock - Math.abs(adjQty));
+    if (adjustmentType !== 'STOCK_IN' && adjQty > prevStock) {
+      return res.status(400).json({
+        success: false,
+        message: `Insufficient stock. Available: ${prevStock} ${ingredient.unit}.`
+      });
     }
+
+    const newStock = adjustmentType === 'STOCK_IN'
+      ? prevStock + adjQty
+      : prevStock - adjQty;
 
     ingredient.currentStock = Math.round(newStock * 1000) / 1000;
     await ingredient.save();
@@ -116,7 +135,7 @@ exports.adjustStock = async (req, res, next) => {
     const transaction = await InventoryTransaction.create({
       ingredientId: ingredient._id,
       transactionType: adjustmentType,
-      quantity: adjustmentType === 'STOCK_IN' ? Math.abs(adjQty) : -Math.abs(adjQty),
+      quantity: adjustmentType === 'STOCK_IN' ? adjQty : -adjQty,
       unit: ingredient.unit,
       previousStock: prevStock,
       newStock: ingredient.currentStock,
