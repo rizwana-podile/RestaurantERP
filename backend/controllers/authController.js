@@ -1,10 +1,10 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { logAudit } = require('../utils/auditLogger');
+const { getJwtSecret } = require('../config/jwt');
 
 const signToken = (id) => {
-  const secret = process.env.JWT_SECRET || 'restaurant_erp_super_secret_jwt_key_2026';
-  return jwt.sign({ id }, secret, { expiresIn: '7d' });
+  return jwt.sign({ id }, getJwtSecret(), { expiresIn: '7d' });
 };
 
 // POST /api/auth/login
