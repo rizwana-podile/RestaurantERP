@@ -5,7 +5,9 @@ const logAudit = async ({ req, action, entity, entityId = '', details = {} }) =>
     const userId = req && req.user ? req.user._id : null;
     const userName = req && req.user ? req.user.name : 'System';
     const userRole = req && req.user ? req.user.role : 'System';
-    const ipAddress = req ? (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '') : '';
+    const forwardedFor = req && req.headers ? req.headers['x-forwarded-for'] : '';
+    const remoteAddr = req && req.socket ? req.socket.remoteAddress : '';
+    const ipAddress = forwardedFor || remoteAddr || '';
 
     await AuditLog.create({
       userId,

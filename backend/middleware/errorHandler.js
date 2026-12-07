@@ -2,7 +2,14 @@ const errorHandler = (err, req, res, next) => {
   let error = { ...err };
   error.message = err.message;
 
-  console.error('SERVER_ERROR:', err);
+  if (process.env.NODE_ENV !== 'test') {
+    console.error('SERVER_ERROR:', err);
+  }
+
+  // Malformed JSON payload from express.json()
+  if (err.type === 'entity.parse.failed' || (err instanceof SyntaxError && err.status === 400 && 'body' in err)) {
+    return res.status(400).json({ success: false, message: 'Malformed JSON payload in request body.' });
+  }
 
   // Mongoose bad ObjectId (CastError)
   if (err.name === 'CastError') {
@@ -32,9 +39,14 @@ const errorHandler = (err, req, res, next) => {
     return res.status(401).json({ success: false, message: 'Token has expired.' });
   }
 
-  res.status(error.statusCode || 500).json({
+  const statusCode = error.statusCode || err.status || 500;
+  const message = statusCode >= 500 && process.env.NODE_ENV === 'production'
+    ? 'Internal Server Error'
+    : (error.message || 'Internal Server Error');
+
+  res.status(statusCode).json({
     success: false,
-    message: error.message || 'Internal Server Error'
+    message
   });
 };
 
