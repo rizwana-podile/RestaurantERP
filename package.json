@@ -7,6 +7,7 @@
     "start:frontend": "cd frontend && npm run dev",
     "seed": "cd backend && npm run seed",
     "test:workflows": "cd backend && npm run test:workflows",
-    "build": "cd frontend && npm run build"
+    "build": "cd frontend && npm run build",
+    "test": "cd backend && npm test"
   }
 }
