@@ -74,21 +74,23 @@ exports.getOrders = async (req, res, next) => {
       ];
     }
 
-    const skip = (Number(page) - 1) * Number(limit);
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+    const skip = (pageNum - 1) * limitNum;
     const total = await Order.countDocuments(filter);
     const orders = await Order.find(filter)
       .populate('tableId', 'tableNumber section')
       .populate('waiterId', 'name')
       .sort({ createdAt: -1 })
       .skip(skip)
-      .limit(Number(limit));
+      .limit(limitNum);
 
     res.status(200).json({
       success: true,
       count: orders.length,
       total,
-      page: Number(page),
-      totalPages: Math.ceil(total / Number(limit)),
+      page: pageNum,
+      totalPages: Math.ceil(total / limitNum),
       data: orders
     });
   } catch (error) {
@@ -112,6 +114,9 @@ exports.getOrderById = async (req, res, next) => {
   }
 };
 
+const ALLOWED_ORDER_TYPES = ['Dine-in', 'Takeaway', 'Delivery'];
+const ALLOWED_ORDER_STATUSES = ['Pending', 'Confirmed', 'Preparing', 'Ready', 'Served', 'Completed', 'Cancelled'];
+
 // POST /api/orders
 exports.createOrder = async (req, res, next) => {
   try {
@@ -128,8 +133,23 @@ exports.createOrder = async (req, res, next) => {
       kitchenNotes = ''
     } = req.body;
 
-    if (!items || !items.length) {
+    if (!ALLOWED_ORDER_TYPES.includes(orderType)) {
+      return res.status(400).json({ success: false, message: 'Invalid order type.' });
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ success: false, message: 'Order must contain at least one item.' });
+    }
+
+    for (const item of items) {
+      const price = Number(item?.price);
+      const qty = Number(item?.quantity);
+      if (!item || !item.menuItemId || !item.name || !Number.isFinite(price) || price < 0 || !Number.isInteger(qty) || qty < 1) {
+        return res.status(400).json({
+          success: false,
+          message: 'Each order item must have a menuItemId, name, non-negative price, and positive integer quantity.'
+        });
+      }
     }
 
     // Backend financial recalculation
@@ -201,8 +221,19 @@ exports.createOrder = async (req, res, next) => {
 exports.updateOrderStatus = async (req, res, next) => {
   try {
     const { status } = req.body;
+    if (!ALLOWED_ORDER_STATUSES.includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid order status.' });
+    }
+
     const order = await Order.findById(req.params.id);
     if (!order) return res.status(404).json({ success: false, message: 'Order not found.' });
+
+    if (['Completed', 'Cancelled'].includes(order.orderStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot change status of an order that is already ${order.orderStatus.toLowerCase()}.`
+      });
+    }
 
     const prevStatus = order.orderStatus;
     order.orderStatus = status;
