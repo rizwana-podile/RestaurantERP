@@ -7,6 +7,7 @@ const InventoryTransaction = require('../models/InventoryTransaction');
 const Notification = require('../models/Notification');
 const { calcOrderTotal } = require('../utils/calcOrderTotal');
 const { logAudit } = require('../utils/auditLogger');
+const { escapeRegex, parsePagination } = require('../utils/queryHelpers');
 
 // Deduct inventory ingredients according to recipes
 const deductStockForOrder = async (order, userId) => {
@@ -66,22 +67,23 @@ exports.getOrders = async (req, res, next) => {
     if (paymentStatus) filter.paymentStatus = paymentStatus;
     if (orderType) filter.orderType = orderType;
     if (tableId) filter.tableId = tableId;
-    if (search) {
+    if (search && String(search).trim()) {
+      const safeSearch = escapeRegex(String(search).trim());
       filter.$or = [
-        { orderNumber: { $regex: search, $options: 'i' } },
-        { customerName: { $regex: search, $options: 'i' } },
-        { customerPhone: { $regex: search, $options: 'i' } }
+        { orderNumber: { $regex: safeSearch, $options: 'i' } },
+        { customerName: { $regex: safeSearch, $options: 'i' } },
+        { customerPhone: { $regex: safeSearch, $options: 'i' } }
       ];
     }
 
-    const skip = (Number(page) - 1) * Number(limit);
+    const { page: safePage, limit: safeLimit, skip } = parsePagination({ page, limit });
     const total = await Order.countDocuments(filter);
     const orders = await Order.find(filter)
       .populate('tableId', 'tableNumber section')
       .populate('waiterId', 'name')
       .sort({ createdAt: -1 })
       .skip(skip)
-      .limit(Number(limit));
+      .limit(safeLimit);
 
     res.status(200).json({
       success: true,
