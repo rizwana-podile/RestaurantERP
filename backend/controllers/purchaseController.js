@@ -4,6 +4,8 @@ const InventoryTransaction = require('../models/InventoryTransaction');
 const Notification = require('../models/Notification');
 const { logAudit } = require('../utils/auditLogger');
 
+const ALLOWED_PO_STATUSES = ['Draft', 'Ordered', 'Partially Received', 'Received', 'Cancelled'];
+
 // GET /api/purchases
 exports.getPurchaseOrders = async (req, res, next) => {
   try {
@@ -15,7 +17,9 @@ exports.getPurchaseOrders = async (req, res, next) => {
       filter.poNumber = { $regex: search, $options: 'i' };
     }
 
-    const skip = (Number(page) - 1) * Number(limit);
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+    const skip = (pageNum - 1) * limitNum;
     const total = await PurchaseOrder.countDocuments(filter);
     const pos = await PurchaseOrder.find(filter)
       .populate('supplierId', 'name contactPerson phone')
@@ -23,14 +27,14 @@ exports.getPurchaseOrders = async (req, res, next) => {
       .populate('createdBy', 'name')
       .sort({ createdAt: -1 })
       .skip(skip)
-      .limit(Number(limit));
+      .limit(limitNum);
 
     res.status(200).json({
       success: true,
       count: pos.length,
       total,
-      page: Number(page),
-      totalPages: Math.ceil(total / Number(limit)),
+      page: pageNum,
+      totalPages: Math.ceil(total / limitNum),
       data: pos
     });
   } catch (error) {
@@ -43,12 +47,31 @@ exports.createPurchaseOrder = async (req, res, next) => {
   try {
     const { supplierId, items, tax = 0, expectedDeliveryDate, notes } = req.body;
 
-    if (!items || !items.length) {
+    if (!supplierId) {
+      return res.status(400).json({ success: false, message: 'Supplier ID is required.' });
+    }
+    if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ success: false, message: 'Purchase order must have at least one item.' });
     }
 
+    const taxNum = Number(tax);
+    if (!Number.isFinite(taxNum) || taxNum < 0) {
+      return res.status(400).json({ success: false, message: 'Tax must be a non-negative number.' });
+    }
+
+    for (const item of items) {
+      const qty = Number(item?.quantity);
+      const unitPrice = Number(item?.unitPrice);
+      if (!item || !item.ingredientId || !Number.isFinite(qty) || qty < 1 || !Number.isFinite(unitPrice) || unitPrice < 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Each purchase item requires ingredientId, quantity >= 1, and unitPrice >= 0.'
+        });
+      }
+    }
+
     const subtotal = items.reduce((acc, i) => acc + (Number(i.quantity) * Number(i.unitPrice)), 0);
-    const grandTotal = subtotal + Number(tax);
+    const grandTotal = subtotal + taxNum;
 
     const count = await PurchaseOrder.countDocuments();
     const poNumber = `PO-${new Date().getFullYear()}-${String(count + 1).padStart(4, '0')}`;
@@ -63,7 +86,7 @@ exports.createPurchaseOrder = async (req, res, next) => {
         total: Number(i.quantity) * Number(i.unitPrice)
       })),
       subtotal: Math.round(subtotal * 100) / 100,
-      tax: Number(tax),
+      tax: taxNum,
       grandTotal: Math.round(grandTotal * 100) / 100,
       expectedDeliveryDate,
       status: 'Ordered',
@@ -93,6 +116,9 @@ exports.receivePurchaseOrder = async (req, res, next) => {
 
     if (po.status === 'Received') {
       return res.status(400).json({ success: false, message: 'This purchase order has already been received.' });
+    }
+    if (po.status === 'Cancelled') {
+      return res.status(400).json({ success: false, message: 'Cannot receive a cancelled purchase order.' });
     }
 
     // Auto-increase ingredient inventory stock
@@ -157,8 +183,16 @@ exports.receivePurchaseOrder = async (req, res, next) => {
 exports.updateStatus = async (req, res, next) => {
   try {
     const { status } = req.body;
+    if (!ALLOWED_PO_STATUSES.includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid purchase order status.' });
+    }
+
     const po = await PurchaseOrder.findById(req.params.id);
     if (!po) return res.status(404).json({ success: false, message: 'Purchase order not found.' });
+
+    if (po.status === 'Received' && status === 'Cancelled') {
+      return res.status(400).json({ success: false, message: 'Cannot cancel an already received purchase order.' });
+    }
 
     po.status = status;
     await po.save();
