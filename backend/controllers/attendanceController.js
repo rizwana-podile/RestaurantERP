@@ -21,10 +21,24 @@ exports.getAttendance = async (req, res, next) => {
   }
 };
 
+const ALLOWED_ATTENDANCE_STATUSES = ['Present', 'Absent', 'Late', 'Half Day', 'Leave'];
+
 // POST /api/attendance/check-in
 exports.checkIn = async (req, res, next) => {
   try {
     const { employeeId } = req.body;
+    if (!employeeId) {
+      return res.status(400).json({ success: false, message: 'Employee ID is required.' });
+    }
+
+    const employee = await Employee.findById(employeeId);
+    if (!employee) {
+      return res.status(404).json({ success: false, message: 'Employee not found.' });
+    }
+    if (employee.status === 'Terminated') {
+      return res.status(400).json({ success: false, message: 'Cannot check in a terminated employee.' });
+    }
+
     const date = new Date().toISOString().split('T')[0];
     const now = new Date();
     const checkInTime = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
@@ -51,6 +65,10 @@ exports.checkIn = async (req, res, next) => {
 exports.checkOut = async (req, res, next) => {
   try {
     const { employeeId } = req.body;
+    if (!employeeId) {
+      return res.status(400).json({ success: false, message: 'Employee ID is required.' });
+    }
+
     const date = new Date().toISOString().split('T')[0];
     const now = new Date();
     const checkOutTime = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
@@ -59,9 +77,13 @@ exports.checkOut = async (req, res, next) => {
     if (!record) {
       return res.status(404).json({ success: false, message: 'No check-in record found for today.' });
     }
+    if (record.checkOutTime) {
+      return res.status(400).json({ success: false, message: 'Employee has already checked out for today.' });
+    }
 
     record.checkOutTime = checkOutTime;
-    record.workingHours = 8.5; // Calculated standard shift
+    const elapsedMs = record.createdAt ? Math.max(0, now.getTime() - new Date(record.createdAt).getTime()) : 0;
+    record.workingHours = record.createdAt ? Math.round((elapsedMs / (1000 * 60 * 60)) * 100) / 100 : 8.5;
     await record.save();
 
     res.status(200).json({ success: true, message: `Check-out recorded at ${checkOutTime}.`, data: record });
@@ -74,6 +96,15 @@ exports.checkOut = async (req, res, next) => {
 exports.markAttendance = async (req, res, next) => {
   try {
     const { employeeId, date, status, checkInTime, checkOutTime, workingHours, notes } = req.body;
+    if (!employeeId || !date) {
+      return res.status(400).json({ success: false, message: 'Employee ID and date are required.' });
+    }
+    if (!ALLOWED_ATTENDANCE_STATUSES.includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid attendance status.' });
+    }
+    if (workingHours !== undefined && (!Number.isFinite(Number(workingHours)) || Number(workingHours) < 0)) {
+      return res.status(400).json({ success: false, message: 'Working hours must be a non-negative number.' });
+    }
 
     const record = await Attendance.findOneAndUpdate(
       { employeeId, date },
