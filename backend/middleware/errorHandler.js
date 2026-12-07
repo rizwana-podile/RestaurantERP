@@ -1,25 +1,27 @@
 const errorHandler = (err, req, res, next) => {
-  let error = { ...err };
-  error.message = err.message;
+  if (process.env.NODE_ENV !== 'test') {
+    console.error('SERVER_ERROR:', err.message);
+  }
 
-  console.error('SERVER_ERROR:', err);
+  // Malformed JSON request body
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({ success: false, message: 'Invalid JSON payload in request body.' });
+  }
 
   // Mongoose bad ObjectId (CastError)
   if (err.name === 'CastError') {
-    const message = `Resource not found with id: ${err.value}`;
-    return res.status(404).json({ success: false, message });
+    return res.status(404).json({ success: false, message: `Resource not found with id: ${err.value}` });
   }
 
   // Mongoose duplicate key (E11000)
   if (err.code === 11000) {
     const field = Object.keys(err.keyValue || {})[0] || 'field';
-    const message = `A record with this ${field} already exists.`;
-    return res.status(409).json({ success: false, message });
+    return res.status(409).json({ success: false, message: `A record with this ${field} already exists.` });
   }
 
   // Mongoose validation error
   if (err.name === 'ValidationError') {
-    const message = Object.values(err.errors).map(val => val.message).join(', ');
+    const message = Object.values(err.errors || {}).map((val) => val.message).join(', ');
     return res.status(400).json({ success: false, message });
   }
 
@@ -32,9 +34,14 @@ const errorHandler = (err, req, res, next) => {
     return res.status(401).json({ success: false, message: 'Token has expired.' });
   }
 
-  res.status(error.statusCode || 500).json({
+  const statusCode = err.statusCode || err.status || 500;
+  const message = statusCode >= 500 && process.env.NODE_ENV === 'production'
+    ? 'Internal Server Error'
+    : (err.message || 'Internal Server Error');
+
+  return res.status(statusCode).json({
     success: false,
-    message: error.message || 'Internal Server Error'
+    message
   });
 };
 
