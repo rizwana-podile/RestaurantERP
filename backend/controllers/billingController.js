@@ -46,13 +46,29 @@ const deductStockForOrder = async (order, userId) => {
   await order.save();
 };
 
+const ALLOWED_PAYMENT_METHODS = ['Cash', 'Card', 'UPI', 'Split'];
+
 // POST /api/billing/pay
 exports.processPayment = async (req, res, next) => {
   try {
     const { orderId, paymentMethod = 'Cash', splitDetails = {}, notes = '' } = req.body;
 
+    if (!orderId) {
+      return res.status(400).json({ success: false, message: 'Order ID is required to process payment.' });
+    }
+    if (!ALLOWED_PAYMENT_METHODS.includes(paymentMethod)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid payment method. Allowed values: Cash, Card, UPI, Split.'
+      });
+    }
+
     const order = await Order.findById(orderId);
     if (!order) return res.status(404).json({ success: false, message: 'Order not found.' });
+
+    if (order.orderStatus === 'Cancelled') {
+      return res.status(400).json({ success: false, message: 'Cannot process payment for a cancelled order.' });
+    }
 
     if (order.paymentStatus === 'Paid') {
       return res.status(400).json({ success: false, message: 'This order has already been paid.' });
@@ -140,21 +156,23 @@ exports.getPayments = async (req, res, next) => {
       ];
     }
 
-    const skip = (Number(page) - 1) * Number(limit);
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+    const skip = (pageNum - 1) * limitNum;
     const total = await Payment.countDocuments(filter);
     const payments = await Payment.find(filter)
       .populate('orderId', 'orderNumber orderType items tableId')
       .populate('cashierId', 'name')
       .sort({ createdAt: -1 })
       .skip(skip)
-      .limit(Number(limit));
+      .limit(limitNum);
 
     res.status(200).json({
       success: true,
       count: payments.length,
       total,
-      page: Number(page),
-      totalPages: Math.ceil(total / Number(limit)),
+      page: pageNum,
+      totalPages: Math.ceil(total / limitNum),
       data: payments
     });
   } catch (error) {
