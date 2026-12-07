@@ -28,10 +28,35 @@ exports.getReservations = async (req, res, next) => {
   }
 };
 
+const ALLOWED_RESERVATION_STATUSES = ['Pending', 'Confirmed', 'Seated', 'Completed', 'Cancelled', 'No-show'];
+
 // POST /api/reservations
 exports.createReservation = async (req, res, next) => {
   try {
     const { customerName, customerPhone, customerEmail, guestCount, tableId, reservationDate, timeSlot, specialRequests } = req.body;
+
+    if (!customerName || !String(customerName).trim() || !customerPhone || !String(customerPhone).trim() || !tableId || !reservationDate || !timeSlot) {
+      return res.status(400).json({
+        success: false,
+        message: 'Customer name, phone, tableId, reservationDate, and timeSlot are required.'
+      });
+    }
+
+    const guests = guestCount === undefined ? 2 : Number(guestCount);
+    if (!Number.isInteger(guests) || guests < 1) {
+      return res.status(400).json({ success: false, message: 'Guest count must be a positive integer.' });
+    }
+
+    const table = await Table.findById(tableId);
+    if (!table) {
+      return res.status(404).json({ success: false, message: 'Selected table not found.' });
+    }
+    if (table.capacity && guests > table.capacity) {
+      return res.status(400).json({
+        success: false,
+        message: `Guest count (${guests}) exceeds table ${table.tableNumber} capacity (${table.capacity}).`
+      });
+    }
 
     // Check table conflict for same date and timeSlot
     const conflict = await Reservation.findOne({
@@ -53,10 +78,10 @@ exports.createReservation = async (req, res, next) => {
 
     const reservation = await Reservation.create({
       reservationNumber,
-      customerName,
-      customerPhone,
+      customerName: String(customerName).trim(),
+      customerPhone: String(customerPhone).trim(),
       customerEmail,
-      guestCount: Number(guestCount) || 2,
+      guestCount: guests,
       tableId,
       reservationDate,
       timeSlot,
@@ -94,13 +119,38 @@ exports.createReservation = async (req, res, next) => {
 // PUT /api/reservations/:id
 exports.updateReservation = async (req, res, next) => {
   try {
+    if (req.body.status !== undefined && !ALLOWED_RESERVATION_STATUSES.includes(req.body.status)) {
+      return res.status(400).json({ success: false, message: 'Invalid reservation status.' });
+    }
+    if (req.body.guestCount !== undefined) {
+      const guests = Number(req.body.guestCount);
+      if (!Number.isInteger(guests) || guests < 1) {
+        return res.status(400).json({ success: false, message: 'Guest count must be a positive integer.' });
+      }
+    }
+
     const reservation = await Reservation.findById(req.params.id);
     if (!reservation) return res.status(404).json({ success: false, message: 'Reservation not found.' });
 
     const prevStatus = reservation.status;
     const newStatus = req.body.status || prevStatus;
 
-    Object.assign(reservation, req.body);
+    const allowedFields = [
+      'customerName',
+      'customerPhone',
+      'customerEmail',
+      'guestCount',
+      'tableId',
+      'reservationDate',
+      'timeSlot',
+      'specialRequests',
+      'status'
+    ];
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) {
+        reservation[field] = req.body[field];
+      }
+    }
     await reservation.save();
 
     // Table state coordination
