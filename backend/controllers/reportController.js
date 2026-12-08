@@ -2,7 +2,31 @@ const Order = require('../models/Order');
 const Payment = require('../models/Payment');
 const Expense = require('../models/Expense');
 const Ingredient = require('../models/Ingredient');
-const Customer = require('../models/Customer');
+
+function parseDateRange(startDate, endDate) {
+  if ((startDate && !endDate) || (!startDate && endDate)) {
+    return { error: 'Both startDate and endDate must be provided together.' };
+  }
+  if (!startDate && !endDate) {
+    return { start: null, end: null, error: null };
+  }
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return { error: 'Invalid startDate or endDate format.' };
+  }
+  start.setHours(0, 0, 0, 0);
+  end.setHours(23, 59, 59, 999);
+  if (start > end) {
+    return { error: 'startDate cannot be after endDate.' };
+  }
+  return { start, end, error: null };
+}
+
+function finiteNumber(value) {
+  const num = Number(value);
+  return Number.isFinite(num) ? num : 0;
+}
 
 // GET /api/reports/sales
 exports.getSalesReport = async (req, res, next) => {
@@ -14,17 +38,20 @@ exports.getSalesReport = async (req, res, next) => {
     let end = new Date();
     end.setHours(23, 59, 59, 999);
 
-    if (startDate && endDate) {
-      start = new Date(startDate);
-      end = new Date(endDate);
-      end.setHours(23, 59, 59, 999);
-    } else if (period === 'daily') {
-      start.setHours(0, 0, 0, 0);
+    if (startDate || endDate) {
+      const parsed = parseDateRange(startDate, endDate);
+      if (parsed.error) {
+        return res.status(400).json({ success: false, message: parsed.error });
+      }
+      start = parsed.start;
+      end = parsed.end;
     } else if (period === 'weekly') {
       start.setDate(start.getDate() - 7);
       start.setHours(0, 0, 0, 0);
     } else if (period === 'monthly') {
       start.setDate(start.getDate() - 30);
+      start.setHours(0, 0, 0, 0);
+    } else {
       start.setHours(0, 0, 0, 0);
     }
 
@@ -32,10 +59,10 @@ exports.getSalesReport = async (req, res, next) => {
 
     const payments = await Payment.find(filter).sort({ createdAt: 1 });
 
-    const totalGrossSales = payments.reduce((acc, p) => acc + (p.subtotal || 0), 0);
-    const totalDiscounts = payments.reduce((acc, p) => acc + (p.discountAmount || 0), 0);
-    const totalTaxCollected = payments.reduce((acc, p) => acc + (p.taxAmount || 0), 0);
-    const totalNetSales = payments.reduce((acc, p) => acc + (p.grandTotal || 0), 0);
+    const totalGrossSales = payments.reduce((acc, p) => acc + finiteNumber(p.subtotal), 0);
+    const totalDiscounts = payments.reduce((acc, p) => acc + finiteNumber(p.discountAmount), 0);
+    const totalTaxCollected = payments.reduce((acc, p) => acc + finiteNumber(p.taxAmount), 0);
+    const totalNetSales = payments.reduce((acc, p) => acc + finiteNumber(p.grandTotal), 0);
 
     res.status(200).json({
       success: true,
@@ -60,17 +87,19 @@ exports.getProductReport = async (req, res, next) => {
     const productMap = {};
 
     orders.forEach(order => {
-      order.items.forEach(item => {
+      (order.items || []).forEach(item => {
+        const qty = finiteNumber(item.quantity);
+        const unitPrice = finiteNumber(item.price);
         if (!productMap[item.name]) {
           productMap[item.name] = {
             name: item.name,
             totalQuantity: 0,
-            unitPrice: item.price,
+            unitPrice,
             totalRevenue: 0
           };
         }
-        productMap[item.name].totalQuantity += item.quantity;
-        productMap[item.name].totalRevenue += (item.price * item.quantity);
+        productMap[item.name].totalQuantity += qty;
+        productMap[item.name].totalRevenue += (unitPrice * qty);
       });
     });
 
@@ -96,11 +125,14 @@ exports.getInventoryReport = async (req, res, next) => {
     const expiringList = [];
 
     ingredients.forEach(i => {
-      totalValuation += (i.currentStock * i.unitCost);
-      if (i.currentStock <= i.minStockLevel) {
+      const stock = finiteNumber(i.currentStock);
+      const cost = finiteNumber(i.unitCost);
+      const minLevel = finiteNumber(i.minStockLevel);
+      totalValuation += (stock * cost);
+      if (stock <= minLevel) {
         lowStockList.push(i);
       }
-      if (i.expiryDate && new Date(i.expiryDate) <= thirtyDays) {
+      if (i.expiryDate && !Number.isNaN(new Date(i.expiryDate).getTime()) && new Date(i.expiryDate) <= thirtyDays) {
         expiringList.push(i);
       }
     });
@@ -127,38 +159,30 @@ exports.getProfitLossReport = async (req, res, next) => {
   try {
     const { startDate, endDate } = req.query;
     const dateFilter = {};
+    const expenseDateFilter = {};
+
     if (startDate || endDate) {
-      dateFilter.createdAt = {};
-      if (startDate) dateFilter.createdAt.$gte = new Date(startDate);
-      if (endDate) {
-        const e = new Date(endDate);
-        e.setHours(23, 59, 59, 999);
-        dateFilter.createdAt.$lte = e;
+      const parsed = parseDateRange(startDate, endDate);
+      if (parsed.error) {
+        return res.status(400).json({ success: false, message: parsed.error });
       }
+      dateFilter.createdAt = { $gte: parsed.start, $lte: parsed.end };
+      expenseDateFilter.date = { $gte: parsed.start, $lte: parsed.end };
     }
 
     // 1. Revenue
     const payments = await Payment.find({ ...dateFilter, paymentStatus: 'Paid' });
-    const grossRevenue = payments.reduce((acc, p) => acc + (p.grandTotal || 0), 0);
+    const grossRevenue = payments.reduce((acc, p) => acc + finiteNumber(p.grandTotal), 0);
 
     // 2. Expenses
-    const expenseDateFilter = {};
-    if (startDate || endDate) {
-      expenseDateFilter.date = {};
-      if (startDate) expenseDateFilter.date.$gte = new Date(startDate);
-      if (endDate) {
-        const e = new Date(endDate);
-        e.setHours(23, 59, 59, 999);
-        expenseDateFilter.date.$lte = e;
-      }
-    }
     const expenses = await Expense.find(expenseDateFilter);
-    const totalOperatingExpenses = expenses.reduce((acc, e) => acc + (e.amount || 0), 0);
+    const totalOperatingExpenses = expenses.reduce((acc, e) => acc + finiteNumber(e.amount), 0);
 
     // Categorized expenses
     const expenseCategoryMap = {};
     expenses.forEach(e => {
-      expenseCategoryMap[e.category] = (expenseCategoryMap[e.category] || 0) + e.amount;
+      const cat = e.category || 'Uncategorized';
+      expenseCategoryMap[cat] = Math.round(((expenseCategoryMap[cat] || 0) + finiteNumber(e.amount)) * 100) / 100;
     });
 
     // 3. Estimated Raw Material Cost (COGS) ~ 28% of food sales or calculated
@@ -183,3 +207,5 @@ exports.getProfitLossReport = async (req, res, next) => {
     next(error);
   }
 };
+
+exports._helpers = { parseDateRange, finiteNumber };
