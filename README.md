@@ -184,3 +184,21 @@ restaurant-erp/
 
 - **Backend**: Ready for Render, Railway, Heroku, or AWS EC2. Configure `PORT`, `NODE_ENV=production`, `JWT_SECRET`, and `MONGODB_URI` (pointing to MongoDB Atlas).
 - **Frontend**: Ready for Vercel, Netlify, or AWS S3/CloudFront. Set `VITE_API_URL` to your production backend URL and run `npm run build`.
+---
+
+## 🐳 Docker & Container Deployment
+
+Run the full stack (MongoDB + Backend API) using Docker Compose:
+
+```bash
+JWT_SECRET=your_secure_secret docker compose up -d --build
+```
+
+## ✅ Unit Testing & Verification
+
+Run backend syntax checks and unit tests:
+
+```bash
+cd backend
+node --test tests/unit/*.test.js
+```

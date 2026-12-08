@@ -1,0 +1,25 @@
+services:
+  mongodb:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  backend:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "5055:5055"
+    environment:
+      PORT: 5055
+      NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:-change_me_before_production}
+      MONGODB_URI: mongodb://mongodb:27017/restaurant_erp
+      CORS_ORIGINS: http://localhost:5173
+    depends_on:
+      - mongodb
+
+volumes:
+  mongo_data:
