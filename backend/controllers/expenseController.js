@@ -1,49 +1,97 @@
+const mongoose = require('mongoose');
 const Expense = require('../models/Expense');
 const { logAudit } = require('../utils/auditLogger');
+
+const ALLOWED_CATEGORIES = ['Rent', 'Electricity', 'Water', 'Salaries', 'Maintenance', 'Raw materials', 'Transportation', 'Marketing', 'Other'];
+const ALLOWED_PAYMENT_METHODS = ['Cash', 'Bank Transfer', 'Cheque', 'Card', 'UPI'];
+const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const parsePagination = (rawPage, rawLimit, defaultLimit = 20, maxLimit = 100) => {
+  const page = Number.isInteger(Number(rawPage)) && Number(rawPage) >= 1 ? Number(rawPage) : 1;
+  const parsedLimit = Number(rawLimit);
+  const limit = Number.isInteger(parsedLimit) && parsedLimit >= 1 ? Math.min(parsedLimit, maxLimit) : defaultLimit;
+  return { page, limit, skip: (page - 1) * limit };
+};
+
+const pickAllowedFields = (body = {}) => {
+  const allowed = ['title', 'category', 'amount', 'date', 'paymentMethod', 'referenceNumber', 'notes'];
+  const payload = {};
+  for (const key of allowed) {
+    if (Object.prototype.hasOwnProperty.call(body, key) && body[key] !== undefined) {
+      payload[key] = typeof body[key] === 'string' ? body[key].trim() : body[key];
+    }
+  }
+  return payload;
+};
 
 // GET /api/expenses
 exports.getExpenses = async (req, res, next) => {
   try {
-    const { category, paymentMethod, startDate, endDate, search, page = 1, limit = 20 } = req.query;
+    const { category, paymentMethod, startDate, endDate, search } = req.query;
+    const { page, limit, skip } = parsePagination(req.query.page, req.query.limit);
     const filter = {};
 
-    if (category) filter.category = category;
-    if (paymentMethod) filter.paymentMethod = paymentMethod;
+    if (category) {
+      if (!ALLOWED_CATEGORIES.includes(category)) {
+        return res.status(400).json({ success: false, message: 'Invalid expense category.' });
+      }
+      filter.category = category;
+    }
+    if (paymentMethod) {
+      if (!ALLOWED_PAYMENT_METHODS.includes(paymentMethod)) {
+        return res.status(400).json({ success: false, message: 'Invalid payment method.' });
+      }
+      filter.paymentMethod = paymentMethod;
+    }
     if (startDate || endDate) {
       filter.date = {};
-      if (startDate) filter.date.$gte = new Date(startDate);
+      let startObj = null;
+      let endObj = null;
+      if (startDate) {
+        startObj = new Date(startDate);
+        if (Number.isNaN(startObj.getTime())) {
+          return res.status(400).json({ success: false, message: 'Invalid startDate.' });
+        }
+        filter.date.$gte = startObj;
+      }
       if (endDate) {
-        const e = new Date(endDate);
-        e.setHours(23, 59, 59, 999);
-        filter.date.$lte = e;
+        endObj = new Date(endDate);
+        if (Number.isNaN(endObj.getTime())) {
+          return res.status(400).json({ success: false, message: 'Invalid endDate.' });
+        }
+        endObj.setHours(23, 59, 59, 999);
+        filter.date.$lte = endObj;
+      }
+      if (startObj && endObj && startObj > endObj) {
+        return res.status(400).json({ success: false, message: 'startDate cannot be after endDate.' });
       }
     }
-    if (search) {
+    if (typeof search === 'string' && search.trim()) {
+      const safe = escapeRegex(search.trim());
       filter.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { referenceNumber: { $regex: search, $options: 'i' } }
+        { title: { $regex: safe, $options: 'i' } },
+        { referenceNumber: { $regex: safe, $options: 'i' } }
       ];
     }
 
-    const skip = (Number(page) - 1) * Number(limit);
     const total = await Expense.countDocuments(filter);
     const expenses = await Expense.find(filter)
       .populate('recordedBy', 'name')
       .sort({ date: -1 })
       .skip(skip)
-      .limit(Number(limit));
+      .limit(limit);
 
-    // Summary calculation
+    // Summary calculation guarding non-finite values
     const allMatching = await Expense.find(filter);
-    const totalAmount = allMatching.reduce((acc, e) => acc + (e.amount || 0), 0);
+    const totalAmount = allMatching.reduce((acc, e) => acc + (Number.isFinite(e.amount) ? e.amount : 0), 0);
 
     res.status(200).json({
       success: true,
       count: expenses.length,
       total,
       totalAmount: Math.round(totalAmount * 100) / 100,
-      page: Number(page),
-      totalPages: Math.ceil(total / Number(limit)),
+      page,
+      totalPages: Math.ceil(total / limit),
       data: expenses
     });
   } catch (error) {
@@ -54,8 +102,31 @@ exports.getExpenses = async (req, res, next) => {
 // POST /api/expenses
 exports.createExpense = async (req, res, next) => {
   try {
+    const payload = pickAllowedFields(req.body);
+    if (!payload.title) {
+      return res.status(400).json({ success: false, message: 'Expense title is required.' });
+    }
+    if (!ALLOWED_CATEGORIES.includes(payload.category)) {
+      return res.status(400).json({ success: false, message: 'Valid expense category is required.' });
+    }
+    const amount = Number(payload.amount);
+    if (!Number.isFinite(amount) || amount < 0) {
+      return res.status(400).json({ success: false, message: 'Expense amount must be a non-negative finite number.' });
+    }
+    payload.amount = amount;
+    if (payload.paymentMethod !== undefined && !ALLOWED_PAYMENT_METHODS.includes(payload.paymentMethod)) {
+      return res.status(400).json({ success: false, message: 'Invalid payment method.' });
+    }
+    if (payload.date !== undefined) {
+      const parsedDate = new Date(payload.date);
+      if (Number.isNaN(parsedDate.getTime())) {
+        return res.status(400).json({ success: false, message: 'Invalid expense date.' });
+      }
+      payload.date = parsedDate;
+    }
+
     const expense = await Expense.create({
-      ...req.body,
+      ...payload,
       recordedBy: req.user ? req.user._id : null
     });
 
@@ -76,7 +147,28 @@ exports.createExpense = async (req, res, next) => {
 // PUT /api/expenses/:id
 exports.updateExpense = async (req, res, next) => {
   try {
-    const expense = await Expense.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid expense ID.' });
+    }
+    const payload = pickAllowedFields(req.body);
+    if (Object.keys(payload).length === 0) {
+      return res.status(400).json({ success: false, message: 'No valid fields provided for update.' });
+    }
+    if (payload.amount !== undefined) {
+      const amount = Number(payload.amount);
+      if (!Number.isFinite(amount) || amount < 0) {
+        return res.status(400).json({ success: false, message: 'Expense amount must be a non-negative finite number.' });
+      }
+      payload.amount = amount;
+    }
+    if (payload.category !== undefined && !ALLOWED_CATEGORIES.includes(payload.category)) {
+      return res.status(400).json({ success: false, message: 'Invalid expense category.' });
+    }
+    if (payload.paymentMethod !== undefined && !ALLOWED_PAYMENT_METHODS.includes(payload.paymentMethod)) {
+      return res.status(400).json({ success: false, message: 'Invalid payment method.' });
+    }
+
+    const expense = await Expense.findByIdAndUpdate(req.params.id, payload, { new: true, runValidators: true });
     if (!expense) return res.status(404).json({ success: false, message: 'Expense not found.' });
     res.status(200).json({ success: true, message: 'Expense updated.', data: expense });
   } catch (error) {
@@ -87,7 +179,11 @@ exports.updateExpense = async (req, res, next) => {
 // DELETE /api/expenses/:id
 exports.deleteExpense = async (req, res, next) => {
   try {
-    await Expense.findByIdAndDelete(req.params.id);
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid expense ID.' });
+    }
+    const deleted = await Expense.findByIdAndDelete(req.params.id);
+    if (!deleted) return res.status(404).json({ success: false, message: 'Expense not found.' });
     res.status(200).json({ success: true, message: 'Expense deleted successfully.' });
   } catch (error) {
     next(error);
