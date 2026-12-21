@@ -1,6 +1,5 @@
+const mongoose = require('mongoose');
 const Recipe = require('../models/Recipe');
-const MenuItem = require('../models/MenuItem');
-const Ingredient = require('../models/Ingredient');
 const { logAudit } = require('../utils/auditLogger');
 
 // GET /api/recipes
@@ -19,9 +18,16 @@ exports.getRecipes = async (req, res, next) => {
 // GET /api/recipes/menu-item/:menuItemId
 exports.getRecipeByMenuItem = async (req, res, next) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.menuItemId)) {
+      return res.status(400).json({ success: false, message: 'Invalid menu item ID.' });
+    }
     const recipe = await Recipe.findOne({ menuItemId: req.params.menuItemId })
       .populate('menuItemId', 'name price')
       .populate('ingredients.ingredientId', 'name sku unit currentStock');
+
+    if (!recipe) {
+      return res.status(404).json({ success: false, message: 'Recipe not found for this menu item.' });
+    }
 
     res.status(200).json({ success: true, data: recipe });
   } catch (error) {
@@ -32,18 +38,46 @@ exports.getRecipeByMenuItem = async (req, res, next) => {
 // POST /api/recipes
 exports.createOrUpdateRecipe = async (req, res, next) => {
   try {
-    const { menuItemId, ingredients, preparationInstructions } = req.body;
+    const { menuItemId, ingredients, preparationInstructions } = req.body || {};
+
+    if (!menuItemId || !mongoose.Types.ObjectId.isValid(menuItemId)) {
+      return res.status(400).json({ success: false, message: 'Valid menuItemId is required.' });
+    }
+    if (!Array.isArray(ingredients) || ingredients.length === 0) {
+      return res.status(400).json({ success: false, message: 'Ingredients must be a non-empty array.' });
+    }
+
+    const sanitizedIngredients = [];
+    for (const entry of ingredients) {
+      if (!entry || !mongoose.Types.ObjectId.isValid(entry.ingredientId)) {
+        return res.status(400).json({ success: false, message: 'Each ingredient must have a valid ingredientId.' });
+      }
+      const quantity = Number(entry.quantity);
+      if (!Number.isFinite(quantity) || quantity <= 0) {
+        return res.status(400).json({ success: false, message: 'Each ingredient quantity must be a positive finite number.' });
+      }
+      if (typeof entry.unit !== 'string' || !entry.unit.trim()) {
+        return res.status(400).json({ success: false, message: 'Each ingredient must specify a unit.' });
+      }
+      sanitizedIngredients.push({
+        ingredientId: entry.ingredientId,
+        quantity,
+        unit: entry.unit.trim()
+      });
+    }
+
+    const safeInstructions = typeof preparationInstructions === 'string' ? preparationInstructions.trim() : '';
 
     let recipe = await Recipe.findOne({ menuItemId });
     if (recipe) {
-      recipe.ingredients = ingredients;
-      recipe.preparationInstructions = preparationInstructions || '';
+      recipe.ingredients = sanitizedIngredients;
+      recipe.preparationInstructions = safeInstructions;
       await recipe.save();
     } else {
       recipe = await Recipe.create({
         menuItemId,
-        ingredients,
-        preparationInstructions
+        ingredients: sanitizedIngredients,
+        preparationInstructions: safeInstructions
       });
     }
 
@@ -52,7 +86,7 @@ exports.createOrUpdateRecipe = async (req, res, next) => {
       action: 'RECIPE_CONFIGURE',
       entity: 'Recipe',
       entityId: recipe._id,
-      details: { menuItemId, ingredientCount: ingredients.length }
+      details: { menuItemId, ingredientCount: sanitizedIngredients.length }
     });
 
     res.status(200).json({ success: true, message: 'Recipe saved successfully.', data: recipe });
@@ -64,7 +98,13 @@ exports.createOrUpdateRecipe = async (req, res, next) => {
 // DELETE /api/recipes/:id
 exports.deleteRecipe = async (req, res, next) => {
   try {
-    await Recipe.findByIdAndDelete(req.params.id);
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid recipe ID.' });
+    }
+    const deleted = await Recipe.findByIdAndDelete(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Recipe not found.' });
+    }
     res.status(200).json({ success: true, message: 'Recipe removed successfully.' });
   } catch (error) {
     next(error);
