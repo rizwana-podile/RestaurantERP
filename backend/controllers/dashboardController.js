@@ -5,6 +5,13 @@ const Ingredient = require('../models/Ingredient');
 const Expense = require('../models/Expense');
 const Customer = require('../models/Customer');
 
+const toFinite = (val) => (Number.isFinite(Number(val)) ? Number(val) : 0);
+const toDateKey = (value) => {
+  if (!value) return null;
+  const d = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString().split('T')[0];
+};
+
 // GET /api/dashboard
 exports.getDashboardData = async (req, res, next) => {
   try {
@@ -19,7 +26,7 @@ exports.getDashboardData = async (req, res, next) => {
       createdAt: { $gte: startOfToday, $lte: endOfToday },
       paymentStatus: 'Paid'
     });
-    const todaySales = todayPayments.reduce((acc, p) => acc + (p.grandTotal || 0), 0);
+    const todaySales = todayPayments.reduce((acc, p) => acc + toFinite(p?.grandTotal), 0);
 
     // 2. Orders metrics
     const todayOrders = await Order.find({
@@ -40,13 +47,13 @@ exports.getDashboardData = async (req, res, next) => {
 
     // 5. Low-stock ingredients
     const allIngredients = await Ingredient.find();
-    const lowStockIngredients = allIngredients.filter(i => i.currentStock <= i.minStockLevel);
+    const lowStockIngredients = allIngredients.filter(i => toFinite(i.currentStock) <= toFinite(i.minStockLevel));
 
     // 6. Today's Expenses
     const todayExpensesList = await Expense.find({
       date: { $gte: startOfToday, $lte: endOfToday }
     });
-    const todayExpenses = todayExpensesList.reduce((acc, e) => acc + (e.amount || 0), 0);
+    const todayExpenses = todayExpensesList.reduce((acc, e) => acc + toFinite(e?.amount), 0);
 
     // 7. Net Sales Today
     const netSales = todaySales - todayExpenses;
@@ -75,15 +82,15 @@ exports.getDashboardData = async (req, res, next) => {
     }
 
     weeklyPayments.forEach(p => {
-      const pDate = p.createdAt.toISOString().split('T')[0];
-      if (dayMap[pDate]) {
-        dayMap[pDate].revenue += (p.grandTotal || 0);
+      const pDate = toDateKey(p?.createdAt);
+      if (pDate && dayMap[pDate]) {
+        dayMap[pDate].revenue += toFinite(p.grandTotal);
       }
     });
 
     weeklyOrders.forEach(o => {
-      const oDate = o.createdAt.toISOString().split('T')[0];
-      if (dayMap[oDate]) {
+      const oDate = toDateKey(o?.createdAt);
+      if (oDate && dayMap[oDate]) {
         dayMap[oDate].orders += 1;
       }
     });
@@ -97,17 +104,22 @@ exports.getDashboardData = async (req, res, next) => {
     const completedOrders = await Order.find({ orderStatus: 'Completed' });
     const itemSalesMap = {};
     completedOrders.forEach(order => {
+      if (!Array.isArray(order?.items)) return;
       order.items.forEach(item => {
+        if (!item || !item.name) return;
+        const qty = toFinite(item.quantity);
+        const price = toFinite(item.price);
         if (!itemSalesMap[item.name]) {
           itemSalesMap[item.name] = { name: item.name, count: 0, revenue: 0 };
         }
-        itemSalesMap[item.name].count += item.quantity;
-        itemSalesMap[item.name].revenue += (item.price * item.quantity);
+        itemSalesMap[item.name].count += qty;
+        itemSalesMap[item.name].revenue += price * qty;
       });
     });
     const popularItems = Object.values(itemSalesMap)
       .sort((a, b) => b.count - a.count)
-      .slice(0, 5);
+      .slice(0, 5)
+      .map(item => ({ ...item, revenue: Math.round(item.revenue * 100) / 100 }));
 
     // 10. Recent Orders (last 5)
     const recentOrders = await Order.find()
