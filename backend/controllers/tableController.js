@@ -1,14 +1,27 @@
+const mongoose = require('mongoose');
 const Table = require('../models/Table');
-const Order = require('../models/Order');
 const { logAudit } = require('../utils/auditLogger');
+
+const ALLOWED_SECTIONS = ['Main Hall', 'Terrace', 'VIP Lounge', 'Bar & Lounge'];
+const ALLOWED_STATUSES = ['Available', 'Occupied', 'Reserved', 'Cleaning', 'Maintenance'];
 
 // GET /api/tables
 exports.getAllTables = async (req, res, next) => {
   try {
     const { section, status } = req.query;
     const filter = {};
-    if (section) filter.section = section;
-    if (status) filter.status = status;
+    if (section) {
+      if (!ALLOWED_SECTIONS.includes(section)) {
+        return res.status(400).json({ success: false, message: 'Invalid table section filter.' });
+      }
+      filter.section = section;
+    }
+    if (status) {
+      if (!ALLOWED_STATUSES.includes(status)) {
+        return res.status(400).json({ success: false, message: 'Invalid table status filter.' });
+      }
+      filter.status = status;
+    }
 
     const tables = await Table.find(filter)
       .populate('currentOrderId', 'orderNumber grandTotal orderStatus items createdAt')
@@ -23,17 +36,29 @@ exports.getAllTables = async (req, res, next) => {
 // POST /api/tables
 exports.createTable = async (req, res, next) => {
   try {
-    const { tableNumber, section, capacity, notes } = req.body;
-    const existing = await Table.findOne({ tableNumber: tableNumber.trim() });
+    const { tableNumber, section, capacity, notes } = req.body || {};
+    if (typeof tableNumber !== 'string' || !tableNumber.trim()) {
+      return res.status(400).json({ success: false, message: 'Table number is required.' });
+    }
+    if (section !== undefined && !ALLOWED_SECTIONS.includes(section)) {
+      return res.status(400).json({ success: false, message: 'Invalid table section.' });
+    }
+    const parsedCapacity = capacity === undefined ? 4 : Number(capacity);
+    if (!Number.isInteger(parsedCapacity) || parsedCapacity < 1 || parsedCapacity > 50) {
+      return res.status(400).json({ success: false, message: 'Table capacity must be an integer between 1 and 50.' });
+    }
+
+    const normalizedNumber = tableNumber.trim();
+    const existing = await Table.findOne({ tableNumber: normalizedNumber });
     if (existing) {
-      return res.status(409).json({ success: false, message: `Table ${tableNumber} already exists.` });
+      return res.status(409).json({ success: false, message: `Table ${normalizedNumber} already exists.` });
     }
 
     const table = await Table.create({
-      tableNumber: tableNumber.trim(),
-      section,
-      capacity: Number(capacity) || 4,
-      notes
+      tableNumber: normalizedNumber,
+      section: section || 'Main Hall',
+      capacity: parsedCapacity,
+      notes: typeof notes === 'string' ? notes.trim() : ''
     });
 
     await logAudit({
@@ -53,10 +78,50 @@ exports.createTable = async (req, res, next) => {
 // PUT /api/tables/:id
 exports.updateTable = async (req, res, next) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid table ID.' });
+    }
     const table = await Table.findById(req.params.id);
     if (!table) return res.status(404).json({ success: false, message: 'Table not found.' });
 
-    Object.assign(table, req.body);
+    const { tableNumber, section, capacity, status, notes } = req.body || {};
+    if (tableNumber !== undefined) {
+      if (typeof tableNumber !== 'string' || !tableNumber.trim()) {
+        return res.status(400).json({ success: false, message: 'Table number cannot be empty.' });
+      }
+      const trimmed = tableNumber.trim();
+      if (trimmed !== table.tableNumber) {
+        const duplicate = await Table.findOne({ tableNumber: trimmed });
+        if (duplicate) {
+          return res.status(409).json({ success: false, message: `Table ${trimmed} already exists.` });
+        }
+      }
+      table.tableNumber = trimmed;
+    }
+    if (section !== undefined) {
+      if (!ALLOWED_SECTIONS.includes(section)) {
+        return res.status(400).json({ success: false, message: 'Invalid table section.' });
+      }
+      table.section = section;
+    }
+    if (capacity !== undefined) {
+      const parsedCapacity = Number(capacity);
+      if (!Number.isInteger(parsedCapacity) || parsedCapacity < 1 || parsedCapacity > 50) {
+        return res.status(400).json({ success: false, message: 'Table capacity must be an integer between 1 and 50.' });
+      }
+      table.capacity = parsedCapacity;
+    }
+    if (status !== undefined) {
+      if (!ALLOWED_STATUSES.includes(status)) {
+        return res.status(400).json({ success: false, message: 'Invalid table status.' });
+      }
+      table.status = status;
+      if (status === 'Available') table.currentOrderId = null;
+    }
+    if (notes !== undefined) {
+      table.notes = typeof notes === 'string' ? notes.trim() : '';
+    }
+
     await table.save();
 
     await logAudit({
@@ -76,7 +141,13 @@ exports.updateTable = async (req, res, next) => {
 // PUT /api/tables/:id/status
 exports.updateTableStatus = async (req, res, next) => {
   try {
-    const { status } = req.body;
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid table ID.' });
+    }
+    const { status } = req.body || {};
+    if (!ALLOWED_STATUSES.includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid table status.' });
+    }
     const table = await Table.findById(req.params.id);
     if (!table) return res.status(404).json({ success: false, message: 'Table not found.' });
 
@@ -103,6 +174,9 @@ exports.updateTableStatus = async (req, res, next) => {
 // DELETE /api/tables/:id
 exports.deleteTable = async (req, res, next) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid table ID.' });
+    }
     const table = await Table.findById(req.params.id);
     if (!table) return res.status(404).json({ success: false, message: 'Table not found.' });
 
