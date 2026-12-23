@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   backend-check:
     runs-on: ubuntu-latest
@@ -27,8 +30,9 @@ jobs:
           done
       - name: Run unit tests if present
         run: |
-          if [ -d tests/unit ]; then
-            node --test tests/unit/*.test.js
+          TEST_FILES=$(find tests -name '*.test.js' 2>/dev/null || true)
+          if [ -n "$TEST_FILES" ]; then
+            node --test $TEST_FILES
           fi
 
   frontend-build:
