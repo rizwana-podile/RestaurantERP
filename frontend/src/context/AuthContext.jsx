@@ -16,17 +16,29 @@ export const DEMO_USERS = {
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('erp_token') || null);
+  const safeGetStorage = (key) => {
+    try { return localStorage.getItem(key); } catch { return null; }
+  };
+  const safeParseUser = (raw) => {
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+      return null;
+    }
+  };
+  const [token, setToken] = useState(() => safeGetStorage('erp_token'));
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const initAuth = async () => {
-      const storedToken = localStorage.getItem('erp_token');
-      const storedUser = localStorage.getItem('erp_user');
+      const storedToken = safeGetStorage('erp_token');
+      const parsedUser = safeParseUser(safeGetStorage('erp_user'));
 
-      if (storedToken && storedUser) {
+      if (storedToken && parsedUser) {
         setToken(storedToken);
-        setUser(JSON.parse(storedUser));
+        setUser(parsedUser);
         try {
           const res = await api.get('/auth/me');
           if (res.data.success) {
