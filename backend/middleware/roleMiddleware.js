@@ -1,18 +1,23 @@
+const normalizeRole = (role) => (typeof role === 'string' ? role.trim().toLowerCase() : '');
+
+const hasAuthorizedRole = (userRole, allowedRoles = []) => {
+  const normalized = normalizeRole(userRole);
+  if (!normalized) return false;
+  if (normalized === 'super admin') return true;
+  if (!Array.isArray(allowedRoles) || allowedRoles.length === 0) return false;
+  return allowedRoles.map(normalizeRole).includes(normalized);
+};
+
 const authorizeRoles = (...allowedRoles) => {
   return (req, res, next) => {
-    if (!req.user) {
+    if (!req || !req.user) {
       return res.status(401).json({
         success: false,
         message: 'User authentication required.'
       });
     }
 
-    // Super Admin has universal access
-    if (req.user.role === 'Super Admin') {
-      return next();
-    }
-
-    if (!allowedRoles.includes(req.user.role)) {
+    if (!hasAuthorizedRole(req.user.role, allowedRoles)) {
       return res.status(403).json({
         success: false,
         message: `Permission Denied. Role '${req.user.role}' is not authorized to access this resource.`,
@@ -20,8 +25,8 @@ const authorizeRoles = (...allowedRoles) => {
       });
     }
 
-    next();
+    return next();
   };
 };
 
-module.exports = { authorizeRoles };
+module.exports = { authorizeRoles, hasAuthorizedRole, normalizeRole };
