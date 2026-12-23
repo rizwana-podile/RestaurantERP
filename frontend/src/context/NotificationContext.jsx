@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import api from '../services/api';
 
 const NotificationContext = createContext();
@@ -7,6 +7,8 @@ export const NotificationProvider = ({ children }) => {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [toasts, setToasts] = useState([]);
+  const toastSeqRef = useRef(0);
+  const timersRef = useRef(new Set());
 
   const fetchNotifications = async () => {
     try {
@@ -21,11 +23,14 @@ export const NotificationProvider = ({ children }) => {
   };
 
   const showToast = (message, type = 'info') => {
-    const id = Date.now();
+    toastSeqRef.current += 1;
+    const id = `${Date.now()}-${toastSeqRef.current}`;
     setToasts((prev) => [...prev, { id, message, type }]);
-    setTimeout(() => {
+    const timer = setTimeout(() => {
+      timersRef.current.delete(timer);
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4000);
+    timersRef.current.add(timer);
   };
 
   const markAllRead = async () => {
@@ -39,9 +44,18 @@ export const NotificationProvider = ({ children }) => {
   };
 
   useEffect(() => {
-    fetchNotifications();
-    const interval = setInterval(fetchNotifications, 15000); // 15s poll
-    return () => clearInterval(interval);
+    const hasToken = () => {
+      try { return Boolean(localStorage.getItem('erp_token')); } catch { return false; }
+    };
+    if (hasToken()) fetchNotifications();
+    const interval = setInterval(() => {
+      if (hasToken()) fetchNotifications();
+    }, 15000);
+    return () => {
+      clearInterval(interval);
+      timersRef.current.forEach((t) => clearTimeout(t));
+      timersRef.current.clear();
+    };
   }, []);
 
   return (
